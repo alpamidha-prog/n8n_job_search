@@ -1,0 +1,12 @@
+# n8n local data
+.n8n/
+*.log
+
+# Sensitive data
+.env
+credentials.json
+
+# OS files
+.DS_Store
+Thumbs.db
+node_modules/

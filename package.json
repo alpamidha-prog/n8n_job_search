@@ -1,0 +1,11 @@
+{
+  "name": "n8n-job-search-finland",
+  "version": "1.0.0",
+  "description": "n8n workflow for Finnish job search automation",
+  "scripts": {
+    "start": "npx n8n"
+  },
+  "dependencies": {
+    "n8n": "latest"
+  }
+}
