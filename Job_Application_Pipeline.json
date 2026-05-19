@@ -1,0 +1,977 @@
+{
+  "name": "Job Application Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a2b04f7a-2a9d-41c6-b4da-953ce0f2b1db",
+      "name": "Manual Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this job posting and determine if it requires Finnish language skills.\n\nJob Title: {{ $json.jobTitle }}\nCompany: {{ $json.company }}\nDescription: {{ $json.description }}\n\nReturn true if Finnish is required or strongly preferred, false otherwise.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a language requirement analyzer. Analyze job postings to detect if Finnish language skills are required. Return JSON with \"isFinnish\" (boolean) and \"confidence\" (0-1)."
+        }
+      },
+      "id": "b685b999-872d-4306-bf94-7661d6086c51",
+      "name": "Finnish Language Detector",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "e1bbc95d-035e-4983-9275-2d5b414c5166",
+      "name": "OpenAI GPT-5",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "isFinnish": false,
+          "confidence": 0.95
+        }
+      },
+      "id": "216be367-da20-48a1-94db-6d3ecc392977",
+      "name": "Finnish Detector Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isFinnish }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "675db40a-e154-4fab-92fe-1ee4c168bfcf",
+      "name": "Skip Finnish Jobs",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        816,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Check if this job posting is a duplicate based on company, title, and description.\n\nJob Title: {{ $('Manual Start').item.json.jobTitle }}\nCompany: {{ $('Manual Start').item.json.company }}\nDescription: {{ $('Manual Start').item.json.description }}\n\nCompare against previously seen jobs and determine if this is a duplicate.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a duplicate detection system. Analyze job postings to identify duplicates based on company name, job title, and description similarity. Return JSON with \"isDuplicate\" (boolean) and \"reason\" (string explanation)."
+        }
+      },
+      "id": "00201ab5-638b-4b97-b46f-71fad0094632",
+      "name": "Duplicate Detector",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1040,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "isDuplicate": false,
+          "reason": "New job posting"
+        }
+      },
+      "id": "c3bb393c-4769-4134-a933-2bb4e9b22046",
+      "name": "Duplicate Detector Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isDuplicate }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eab20bb4-725c-4d86-9716-88941f72296d",
+      "name": "Skip Duplicates",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        1392,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Estimate the salary range for this job if not provided.\n\nJob Title: {{ $('Manual Start').item.json.jobTitle }}\nCompany: {{ $('Manual Start').item.json.company }}\nLocation: {{ $('Manual Start').item.json.location }}\nDescription: {{ $('Manual Start').item.json.description }}\nCurrent Salary: {{ $('Manual Start').item.json.salary }}\n\nIf salary is missing or vague, provide a realistic estimate based on role, location, and seniority.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a salary estimation expert. Analyze job postings and provide realistic salary estimates for roles when salary information is missing. Return JSON with \"estimatedSalary\" (string range) and \"confidence\" (low/medium/high)."
+        }
+      },
+      "id": "288c610d-2023-4835-aec4-9bc0fb1f1b82",
+      "name": "Salary Estimator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1616,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "estimatedSalary": "€70,000 - €90,000",
+          "confidence": "medium"
+        }
+      },
+      "id": "2330ad5b-c24a-4674-b9c6-3e3aa3fbb297",
+      "name": "Salary Estimator Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1696,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Score this job posting from 1-10 based on how well it matches my profile.\n\nJob Title: {{ $('Manual Start').item.json.jobTitle }}\nCompany: {{ $('Manual Start').item.json.company }}\nLocation: {{ $('Manual Start').item.json.location }}\nDescription: {{ $('Manual Start').item.json.description }}\nSalary: {{ $('Salary Estimator').item.json.estimatedSalary }}\n\nMy Profile:\n- Skills: JavaScript, TypeScript, Node.js, React, Python\n- Experience: 5+ years in software engineering\n- Preferences: Remote-friendly, modern tech stack, growth opportunities\n\nProvide a score (1-10) and brief reasoning.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a job matching expert. Score job postings from 1-10 based on how well they match a candidate profile. Consider skills, experience, location, salary, and preferences. Return JSON with \"score\" (number 1-10) and \"reasoning\" (string explanation)."
+        }
+      },
+      "id": "b5e14d5e-0b24-4303-bf2c-6780a8f11aba",
+      "name": "Job Match Scorer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1968,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "score": 8,
+          "reasoning": "Strong match based on skills and experience"
+        }
+      },
+      "id": "83f53e5f-ea9f-4290-8054-cdf44da1197a",
+      "name": "Job Match Scorer Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2048,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 6,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5903c3f9-f7fb-43dd-af4d-a5c704134865",
+      "name": "Keep Score ≥ 6",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        2320,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a tailored CV summary for this specific job.\n\nJob Title: {{ $('Manual Start').item.json.jobTitle }}\nCompany: {{ $('Manual Start').item.json.company }}\nDescription: {{ $('Manual Start').item.json.description }}\n\nMy Background:\n- 5+ years software engineering\n- Expertise: JavaScript, TypeScript, Node.js, React, Python\n- Led teams, built scalable systems, improved performance\n\nCreate a compelling 2-3 sentence summary and list 3-5 key highlights that match this role.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional CV writer. Create tailored CV summaries that highlight relevant experience and skills for specific job postings. Return JSON with \"tailoredSummary\" (string) and \"keyHighlights\" (array of strings)."
+        }
+      },
+      "id": "a864e6f6-ee17-4b34-bb50-347049d94653",
+      "name": "CV Tailoring",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2544,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "tailoredSummary": "Experienced software engineer with expertise in...",
+          "keyHighlights": [
+            "5+ years Node.js",
+            "Led team of 4"
+          ]
+        }
+      },
+      "id": "b1857cd8-e3b0-4be1-ba23-2cc1a4b27c77",
+      "name": "CV Tailoring Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        301,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a professional cover letter for this job application.\n\nJob Title: {{ $('Manual Start').item.json.jobTitle }}\nCompany: {{ $('Manual Start').item.json.company }}\nDescription: {{ $('Manual Start').item.json.description }}\n\nMy Profile:\n- Name: [Your Name]\n- Background: 5+ years software engineering\n- Skills: JavaScript, TypeScript, Node.js, React, Python\n- Achievements: Led teams, built scalable systems\n\nWrite a compelling, personalized cover letter (3-4 paragraphs) that is ready to send.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional cover letter writer. Create compelling, personalized cover letters that highlight relevant experience and enthusiasm for the role. Keep it concise (3-4 paragraphs) and professional. Return JSON with \"coverLetter\" (string)."
+        }
+      },
+      "id": "c05cbba9-8825-455d-a546-a39effc37308",
+      "name": "Cover Letter Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2896,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "coverLetter": "Dear Hiring Manager,\n\nI am writing to express my interest..."
+        }
+      },
+      "id": "801cb7b0-ed30-4148-ad66-192b4c4fba6a",
+      "name": "Cover Letter Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        334,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "jobTitle",
+              "type": "string",
+              "value": "={{ $('Manual Start').item.json.jobTitle }}"
+            },
+            {
+              "id": "2",
+              "name": "company",
+              "type": "string",
+              "value": "={{ $('Manual Start').item.json.company }}"
+            },
+            {
+              "id": "3",
+              "name": "location",
+              "type": "string",
+              "value": "={{ $('Manual Start').item.json.location }}"
+            },
+            {
+              "id": "4",
+              "name": "description",
+              "type": "string",
+              "value": "={{ $('Manual Start').item.json.description }}"
+            },
+            {
+              "id": "5",
+              "name": "url",
+              "type": "string",
+              "value": "={{ $('Manual Start').item.json.url }}"
+            },
+            {
+              "id": "6",
+              "name": "salary",
+              "type": "string",
+              "value": "={{ $('Salary Estimator').item.json.estimatedSalary }}"
+            },
+            {
+              "id": "7",
+              "name": "matchScore",
+              "type": "number",
+              "value": "={{ $('Job Match Scorer').item.json.score }}"
+            },
+            {
+              "id": "8",
+              "name": "matchReasoning",
+              "type": "string",
+              "value": "={{ $('Job Match Scorer').item.json.reasoning }}"
+            },
+            {
+              "id": "9",
+              "name": "tailoredSummary",
+              "type": "string",
+              "value": "={{ $('CV Tailoring').item.json.tailoredSummary }}"
+            },
+            {
+              "id": "10",
+              "name": "keyHighlights",
+              "type": "array",
+              "value": "={{ $('CV Tailoring').item.json.keyHighlights }}"
+            },
+            {
+              "id": "11",
+              "name": "coverLetter",
+              "type": "string",
+              "value": "={{ $('Cover Letter Generator').item.json.coverLetter }}"
+            },
+            {
+              "id": "12",
+              "name": "processedDate",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a96a9e24-a84d-4ac6-b3a1-bfafd6c4a194",
+      "name": "Combine Job Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3248,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "1d68c313-4869-4974-998b-10a782bf5ffb",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3472,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "jobs",
+        "options": {}
+      },
+      "id": "8acbd263-702a-415f-9e24-4a08c2871c41",
+      "name": "Aggregate Jobs",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3696,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a daily digest email summarizing these job matches.\n\nJobs: {{ $json.jobs }}\n\nCreate an engaging subject line, a brief summary, and highlight the top 3-5 matches with key details.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an email digest writer. Create engaging daily summaries of job matches with subject lines, summaries, and highlights. Return JSON with \"subject\" (string), \"summary\" (string), and \"highlights\" (array of strings)."
+        }
+      },
+      "id": "999c1884-05ad-49de-92de-6cb9922d783e",
+      "name": "Daily Digest Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3920,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "subject": "Daily Job Digest - 3 New Matches",
+          "summary": "Here are your top job matches for today...",
+          "highlights": [
+            "Senior Software Engineer at Tech Corp (Score: 8)"
+          ]
+        }
+      },
+      "id": "0f6eaad1-7f90-4a49-a539-a460b441787e",
+      "name": "Daily Digest Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        4000,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "<__PLACEHOLDER_VALUE__your-email@example.com__>",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.summary }}\n\n<h3>Top Matches:</h3>\n<ul>\n{{ $json.highlights.map(h => \"<li>\" + h + \"</li>\").join(\"\\n\") }}\n</ul>",
+        "options": {}
+      },
+      "id": "83f04622-4c21-4da8-b234-c2ab6c31c652",
+      "name": "Send Email Digest",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4272,
+        320
+      ],
+      "webhookId": "f1fab2da-53b4-4d86-9ad2-394768c2dc8e"
+    },
+    {
+      "parameters": {
+        "chatId": "<__PLACEHOLDER_VALUE__Your Telegram chat ID__>",
+        "text": "={{ $json.subject }}\n\n{{ $json.summary }}\n\nTop Matches:\n{{ $json.highlights.map((h, i) => (i + 1) + \". \" + h).join(\"\\n\") }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "1eaa3768-b799-476a-ac0e-b9dd7c7a0a37",
+      "name": "Send Telegram Digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4272,
+        512
+      ],
+      "webhookId": "b725b4d5-dbc8-444f-bf3c-f11d9448f297"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "interview-invite",
+        "options": {}
+      },
+      "id": "a043fc02-8448-4c67-a3b2-3e399a4cdbe4",
+      "name": "Interview Invite Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        816
+      ],
+      "webhookId": "7ff756d2-e04a-478f-a930-ad804cd6e92c"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create comprehensive interview preparation materials.\n\nJob Title: {{ $json.body.jobTitle }}\nCompany: {{ $json.body.company }}\nInterview Type: {{ $json.body.interviewType }}\n\nProvide:\n1. Company research summary\n2. Role analysis\n3. Key technical topics to review\n4. Common behavioral questions\n5. Questions to ask the interviewer",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an interview preparation expert. Create comprehensive prep materials including company research, role analysis, technical topics, behavioral questions, and questions to ask. Return JSON with \"companyResearch\", \"roleAnalysis\", \"technicalTopics\" (array), \"behavioralQuestions\" (array), and \"questionsToAsk\" (array)."
+        }
+      },
+      "id": "15eff55e-e8be-4683-8996-40c875357559",
+      "name": "Interview Prep Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        464,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "companyResearch": "Tech Corp is a leading...",
+          "roleAnalysis": "This role focuses on...",
+          "technicalTopics": [
+            "System design",
+            "Node.js architecture"
+          ],
+          "behavioralQuestions": [
+            "Tell me about a time..."
+          ],
+          "questionsToAsk": [
+            "What does success look like?"
+          ]
+        }
+      },
+      "id": "6eda3714-9115-4b1d-a45c-b4da34b61134",
+      "name": "Interview Prep Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        544,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "prepDocument",
+              "type": "string",
+              "value": "=# Interview Preparation: {{ $(\"Interview Invite Webhook\").item.json.body.jobTitle }} at {{ $(\"Interview Invite Webhook\").item.json.body.company }}\n\n## Company Research\n{{ $json.companyResearch }}\n\n## Role Analysis\n{{ $json.roleAnalysis }}\n\n## Technical Topics to Review\n{{ $json.technicalTopics.map(t => \"- \" + t).join(\"\\n\") }}\n\n## Behavioral Questions to Prepare\n{{ $json.behavioralQuestions.map(q => \"- \" + q).join(\"\\n\") }}\n\n## Questions to Ask\n{{ $json.questionsToAsk.map(q => \"- \" + q).join(\"\\n\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "16c5faf9-8ac9-44d8-9aae-29a3832fc830",
+      "name": "Format Interview Prep",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        816,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "<__PLACEHOLDER_VALUE__your-email@example.com__>",
+        "subject": "=Interview Prep: {{ $(\"Interview Invite Webhook\").item.json.body.jobTitle }} at {{ $(\"Interview Invite Webhook\").item.json.body.company }}",
+        "message": "=<pre>{{ $json.prepDocument }}</pre>",
+        "options": {}
+      },
+      "id": "fc1c4b45-dda0-41ee-a82f-efe19212f008",
+      "name": "Send Interview Prep",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        816
+      ],
+      "webhookId": "c7d50c49-9ad9-4d8f-b67d-b030ddafd31a"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Start": {
+      "main": [
+        [
+          {
+            "node": "Finnish Language Detector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finnish Language Detector": {
+      "main": [
+        [
+          {
+            "node": "Skip Finnish Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Finnish Language Detector",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Duplicate Detector",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Salary Estimator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Job Match Scorer",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "CV Tailoring",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Cover Letter Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Daily Digest Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Interview Prep Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finnish Detector Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Finnish Language Detector",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Finnish Jobs": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Detector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Detector": {
+      "main": [
+        [
+          {
+            "node": "Skip Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Detector Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Duplicate Detector",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Salary Estimator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salary Estimator": {
+      "main": [
+        [
+          {
+            "node": "Job Match Scorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salary Estimator Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Salary Estimator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Match Scorer": {
+      "main": [
+        [
+          {
+            "node": "Keep Score ≥ 6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Match Scorer Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Job Match Scorer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Score ≥ 6": {
+      "main": [
+        [
+          {
+            "node": "CV Tailoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Tailoring": {
+      "main": [
+        [
+          {
+            "node": "Cover Letter Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Tailoring Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "CV Tailoring",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cover Letter Generator": {
+      "main": [
+        [
+          {
+            "node": "Combine Job Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cover Letter Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Cover Letter Generator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Job Data": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Jobs": {
+      "main": [
+        [
+          {
+            "node": "Daily Digest Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Digest Generator": {
+      "main": [
+        [
+          {
+            "node": "Send Email Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Digest Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Daily Digest Generator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Invite Webhook": {
+      "main": [
+        [
+          {
+            "node": "Interview Prep Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Prep Generator": {
+      "main": [
+        [
+          {
+            "node": "Format Interview Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Prep Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Interview Prep Generator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Interview Prep": {
+      "main": [
+        [
+          {
+            "node": "Send Interview Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a7d0b9b4-72b5-4462-accb-9bb5db586470",
+  "meta": {
+    "instanceId": "64e3d3cfede17c4d0a127308c68579dd605d3b7e92efc7e7f742a56460583606"
+  },
+  "id": "4MxnlIXolQ9TC4ba",
+  "tags": []
+}
