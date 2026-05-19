@@ -6,6 +6,10 @@ This repository contains an automated, AI-driven job search and application pipe
 
 ## 🚀 Workflow Overview
 
+Here is the visual layout of the n8n workflow:
+
+![n8n Workflow Canvas](workflow_canvas.png)
+
 The pipeline consists of two primary operational flows:
 1. **Job Application Processing Flow**: Automatically filters, analyzes, scores, and prepares application assets (tailored CV highlights, cover letters) for new job openings.
 2. **Interview Prep Flow**: Automatically generates comprehensive company research and interview preparation packages upon receiving an interview invitation webhook.
